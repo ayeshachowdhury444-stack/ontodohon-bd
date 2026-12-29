@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>অন্তঃদহন — পাঠকের মানচিত্র</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+        body { background: #0b0f19; color: #f8fafc; overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
+        header { background: #0f172a; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; z-index: 1000; }
+        header h1 { font-size: 1.1rem; color: #fbbf24; }
+        header p { font-size: 0.75rem; color: #94a3b8; }
+        .add-btn { background: #f59e0b; color: #000; border: none; padding: 8px 14px; border-radius: 25px; font-weight: 700; font-size: 0.85rem; cursor: pointer; white-space: nowrap; }
+        #map { flex: 1; width: 100%; background: #0b0f19; z-index: 1; }
+        .glowing-dot { width: 14px; height: 14px; background: #fbbf24; border-radius: 50%; box-shadow: 0 0 12px #fbbf24, 0 0 24px #f59e0b; animation: pulse 1.6s infinite alternate; border: 2px solid #fff; }
+        @keyframes pulse { 0% { transform: scale(0.85); opacity: 0.8; } 100% { transform: scale(1.35); opacity: 1; } }
+        .leaflet-popup-content-wrapper { background: #1e293b; color: #f8fafc; border: 1px solid #fbbf24; border-radius: 10px; }
+        .leaflet-popup-tip { background: #1e293b; }
+        .popup-name { font-weight: 700; color: #fbbf24; font-size: 1rem; }
+        .popup-district { font-size: 0.8rem; color: #94a3b8; margin-bottom: 6px; }
+        .popup-msg { font-size: 0.95rem; line-height: 1.4; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 2000; justify-content: center; align-items: center; padding: 15px; }
+        .modal-content { background: #1e293b; padding: 20px; border-radius: 12px; width: 100%; max-width: 380px; border: 1px solid #334155; position: relative; }
+        .close-btn { position: absolute; top: 10px; right: 15px; font-size: 1.6rem; color: #94a3b8; cursor: pointer; }
+        .modal h2 { color: #fbbf24; margin-bottom: 15px; font-size: 1.15rem; }
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; margin-bottom: 5px; font-size: 0.9rem; color: #cbd5e1; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 0.95rem; }
+        .submit-btn { width: 100%; padding: 11px; background: #f59e0b; border: none; border-radius: 6px; color: #000; font-weight: 700; font-size: 1rem; cursor: pointer; margin-top: 8px; }
+        .submit-btn:disabled { background: #64748b; }
+    </style>
+</head>
+<body>
+    <header>
+        <div><h1>✨ অন্তঃদহন — পাঠকের মানচিত্র</h1><p>আলোকিত বিন্দুতে ক্লিক করে অনুভূতি পড়ুন</p></div>
+        <button class="add-btn" id="openBtn">+ বার্তা লিখুন</button>
+    </header>
+    <div id="map"></div>
+    <div class="modal" id="msgModal">
+        <div class="modal-content">
+            <span class="close-btn" id="closeBtn">&times;</span>
+            <h2>আপনার অনুভূতি জানান</h2>
+            <form id="messageForm">
+                <div class="form-group"><label>আপনার নাম</label><input type="text" id="readerName" required placeholder="যেমন: আয়েশা সিদ্দিকা"></div>
+                <div class="form-group"><label>আপনার জেলা</label><select id="districtSelect" required><option value="">জেলা নির্বাচন করুন...</option></select></div>
+                <div class="form-group"><label>'অন্তঃদহন' নিয়ে আপনার ছোট্ট বার্তা</label><textarea id="readerMessage" rows="3" required maxlength="250" placeholder="বইটি পড়ে আপনার কেমন লেগেছে..."></textarea></div>
+                <button type="submit" class="submit-btn" id="submitBtn">মানচিত্রে আলো জ্বালান ✨</button>
+            </form>
+        </div>
+    </div>
+    <script>
+        document.getElementById('openBtn').onclick = () => document.getElementById('msgModal').style.display = 'flex';
+        document.getElementById('closeBtn').onclick = () => document.getElementById('msgModal').style.display = 'none';
+
+        const p = "https" + "://";
+        const css = document.createElement("link"); css.rel = "stylesheet"; css.href = p + "unpkg" + ".com/leaflet@1.9.4/dist/leaflet.css"; document.head.appendChild(css);
+        const js = document.createElement("script"); js.src = p + "unpkg" + ".com/leaflet@1.9.4/dist/leaflet.js"; js.onload = runApp; document.body.appendChild(js);
+
+        async function runApp() {
+            const fb = p + "www.gstatic" + ".com/firebasejs/10.7.1/";
+            const { initializeApp } = await import(fb + "firebase-app.js");
+            const { getFirestore, collection, addDoc, onSnapshot, serverTimestamp } = await import(fb + "firebase-firestore.js");
+
+            const app = initializeApp({
+                apiKey: "AIzaSyCaf2Rv2jfsEkPQK9-XO-KInshz89AVRk",
+                authDomain: "ontodohon-map." + "firebaseapp.com",
+                projectId: "ontodohon-map",
+                storageBucket: "ontodohon-map.firebasestorage.app",
+                messagingSenderId: "381960758032",
+                appId: "1:381960758032:web:4e37fcbd228c03c169fb95"
+            });
+            const db = getFirestore(app);
+
+            const districts = {
+                "ঢাকা":[23.81,90.41],"চট্টগ্রাম":[22.35,91.78],"রাজশাহী":[24.37,88.60],"খুলনা":[22.84,89.54],"বরিশাল":[22.70,90.35],"সিলেট":[24.89,91.86],"রংপুর":[25.74,89.27],"ময়মনসিংহ":[24.74,90.42],
+                "কুমিল্লা":[23.46,91.18],"গাজীপুর":[24.00,90.42],"নারায়ণগঞ্জ":[23.62,90.50],"বগুড়া":[24.84,89.37],"কক্সবাজার":[21.42,92.00],"যশোর":[23.16,89.21],"দিনাজপুর":[25.62,88.63],"টাঙ্গাইল":[24.25,89.91],
+                "ফরিদপুর":[23.60,89.84],"নোয়াখালী":[22.87,91.09],"পাবনা":[24.00,89.23],"কুষ্টিয়া":[23.90,89.12],"ব্রাহ্মণবাড়িয়া":[23.95,91.11],"চাঁদপুর":[23.23,90.67],"ফেনী":[23.01,91.39],"লক্ষ্মীপুর":[22.94,90.82],
+                "কিশোরগঞ্জ":[24.44,90.77],"নরসিংদী":[23.93,90.71],"মানিকগঞ্জ":[23.86,90.00],"মুন্সীগঞ্জ":[23.54,90.53],"গোপালগঞ্জ":[23.00,89.82],"মাদারীপুর":[23.16,90.18],"শরীয়তপুর":[23.24,90.43],"রাজবাড়ী":[23.75,89.64],
+                "জামালপুর":[24.93,89.93],"শেরপুর":[25.02,90.01],"নেত্রকোনা":[24.87,90.72],"সুনামগঞ্জ":[25.06,91.39],"হবিগঞ্জ":[24.37,91.41],"মৌলভীবাজার":[24.48,91.77],"রাঙ্গামাটি":[22.65,92.17],"বান্দরবান":[22.19,92.21],
+                "খাগড়াছড়ি":[23.11,91.98],"সিরাজগঞ্জ":[24.45,89.70],"নাটোর":[24.42,89.00],"নওগাঁ":[24.79,88.93],"চাঁপাইনবাবগঞ্জ":[24.59,88.27],"জয়পুরহাট":[25.09,89.02],"গাইবান্ধা":[25.32,89.52],"কুড়িগ্রাম":[25.80,89.63],
+                "লালমনিরহাট":[25.99,89.28],"নীলফামারী":[25.93,88.85],"পঞ্চগড়":[26.34,88.55],"ঠাকুরগাঁও":[26.03,88.46],"সাতক্ষীরা":[22.71,89.07],"বাগেরহাট":[22.65,89.78],"নড়াইল":[23.17,89.51],"মাগুরা":[23.48,89.41],
+                "ঝিনাইদহ":[23.54,89.17],"চুয়াডাঙ্গা":[23.64,88.84],"মেহেরপুর":[23.76,88.63],"পটুয়াখালী":[22.35,90.32],"ভোলা":[22.68,90.64],"পিরোজপুর":[22.58,89.97],"বরগুনা":[22.15,90.12],"ঝালকাঠি":[22.64,90.19]
+            };
+
+            const sel = document.getElementById('districtSelect');
+            Object.keys(districts).sort().forEach(d => { const o = document.createElement('option'); o.value = d; o.textContent = d; sel.appendChild(o); });
+
+            const map = L.map('map', { zoomControl: false }).setView([23.68, 90.35], 7);
+           L.tileLayer(p + "tile.openstreetmap" + ".org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(map);
+
+            const sz = new Array(14, 14);
+            const icon = L.divIcon({ className: '', html: "<div class='glowing-dot'></div>", iconSize: sz, iconAnchor: [7, 7] });
+
+            onSnapshot(collection(db, "ontodohon_messages"), snap => {
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    if (d.lat && d.lng) {
+                        L.marker([d.lat, d.lng], { icon }).addTo(map).bindPopup(`<div class="popup-name">${d.name}</div><div class="popup-district">📍 ${d.district}</div><div class="popup-msg">"${d.message}"</div>`);
+                    }
+                });
+            });
+
+            document.getElementById('messageForm').onsubmit = async e => {
+                e.preventDefault();
+                const btn = document.getElementById('submitBtn'); btn.disabled = true; btn.textContent = "আলো জ্বালানো হচ্ছে...";
+                const name = document.getElementById('readerName').value;
+                const district = document.getElementById('districtSelect').value;
+                const message = document.getElementById('readerMessage').value;
+                const lat = districts[district][0] + (Math.random() - 0.5) * 0.1;
+                const lng = districts[district][1] + (Math.random() - 0.5) * 0.1;
+                try {
+                    await addDoc(collection(db, "ontodohon_messages"), { name, district, message, lat, lng, createdAt: serverTimestamp() });
+                    document.getElementById('messageForm').reset();
+                    document.getElementById('msgModal').style.display = 'none';
+                    map.flyTo([lat, lng], 9);
+                } catch (err) { alert("সমস্যা হয়েছে, আবার চেষ্টা করুন।"); }
+                finally { btn.disabled = false; btn.textContent = "মানচিত্রে আলো জ্বালান ✨"; }
+            };
+        }
+    </script>
+</body>
+</html>
