@@ -86,7 +86,8 @@
             Object.keys(districts).sort().forEach(d => { const o = document.createElement('option'); o.value = d; o.textContent = d; sel.appendChild(o); });
 
             const map = L.map('map', { zoomControl: false }).setView([23.68, 90.35], 7);
-           L.tileLayer(p + "tile.openstreetmap" + ".org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(map);
+                    L.tileLayer("https://{s}about:sanitized{z}/{x}/{y}{r}.png", { maxZoom: 18 }).addTo(map);
+
 
             const sz = new Array(14, 14);
             const icon = L.divIcon({ className: '', html: "<div class='glowing-dot'></div>", iconSize: sz, iconAnchor: [7, 7] });
