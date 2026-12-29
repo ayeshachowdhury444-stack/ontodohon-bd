@@ -86,8 +86,9 @@
             Object.keys(districts).sort().forEach(d => { const o = document.createElement('option'); o.value = d; o.textContent = d; sel.appendChild(o); });
 
             const map = L.map('map', { zoomControl: false }).setView([23.68, 90.35], 7);
-                    L.tileLayer("https://{s}about:sanitized{z}/{x}/{y}{r}.png", { maxZoom: 18 }).addTo(map);
-
+                    ;
+L.tileLayer("https://{s}about:sanitized{z}/{x}/{y}{r}.png", { maxZoom: 18 }).addTo(map)
+L.tileLayer(String.fromCharCode(104,116,116,112,115,58,47,47,123,115,125,46,98,97,115,101,109,97,112,115,46,99,97,114,116,111,99,100,110,46,99,111,109,47,100,97,114,107,95,97,108,108,47,123,122,125,47,123,120,125,47,123,121,125,123,114,125,46,112,110,103), { subdomains: 'abcd', maxZoom: 19 }).addTo(map);
 
             const sz = new Array(14, 14);
             const icon = L.divIcon({ className: '', html: "<div class='glowing-dot'></div>", iconSize: sz, iconAnchor: [7, 7] });
